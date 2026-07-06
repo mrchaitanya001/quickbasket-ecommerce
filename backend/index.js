@@ -3,6 +3,8 @@ const cors = require('cors');
 const dotenv = require('dotenv');
 const connectDB = require('./config/db');
 const userRoutes = require('./routes/authRoutes');
+const path = require('path');
+
 dotenv.config();
 
 connectDB();
@@ -12,8 +14,9 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
-app.get('/health', (req, res) => {
-    res.send('QuickBasket Backend working properly!');
+app.get('/', (req, res) => {
+    // res.send('QuickBasket Backend working properly!');
+    res.sendFile(path.join(__dirname, '../frontend/index.html'));
 });
 
 app.use('/api/auth', require('./routes/authRoutes'));

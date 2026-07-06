@@ -1,25 +1,25 @@
-const oderController = require('../controllers/orderController');
+const Order = require('../model/Order');
+const orderController = require('../controllers/orderController');
 
 const sendEmail = require('../utils/sendEmail');
 
-
+//Create New Order
 const createOrder = async (req, res) => {
     try {
-        const { userId, products, totalAmount, shippingAddress, paymentId } = req.body;
-        if (!userId || !products.length === 0 || !totalAmount || !shippingAddress || !paymentId) {
+        const { items, totalAmount, address, paymentId } = req.body;
+        if ( !userId || items.length === 0 || !totalAmount || !address ) {
             return res.status(400).json({ message: 'All fields are required' });
         }
         else {
             const order = new Order({
                 user: req.user._id,
-                products,
-            totalAmount,
-            shippingAddress,
-            paymentId,
+                items,
+                totalAmount,
+                address,
+                paymentId
             });
             await order.save();
-
-            const message = `Your order has been created successfully. Order ID: ${order._id}. Total Amount: ${totalAmount}. Thank you for shopping with us!`;
+            const message = `Your order has been created successfully. Order ID: ${order._id}, Total Amount: ${totalAmount}, Shipping Address: ${address}. Thank you for shopping with us!`;
             await sendEmail(req.user.email, 'Order Created', message);
             res.status(201).json({ message: 'Order created successfully', order });
         }
@@ -28,20 +28,20 @@ const createOrder = async (req, res) => {
     }
 };
 
-
+//My Orders
 const myOrders = async (req, res) => {
     try {
-        const orders = await Order.find({ user: req.user._id }).populate('products.productId', 'name price');
+        const orders = await Order.find({ user: req.user._id }).populate('items.productId', 'name price');
         res.json(orders);
     } catch (error) {
         res.status(500).json({ message: 'Error fetching orders', error });
     }
 };
 
-
+// Get Orders
 const getOrders = async (req, res) => {
     try {
-        const orders = await Order.find({}).populate('userId', 'name');
+        const orders = await Order.find({}).populate('userId', 'id name');
         res.json(orders);
     }
     catch(error) {
@@ -49,7 +49,7 @@ const getOrders = async (req, res) => {
     }
 };
 
-
+// Update Status
 const updateOrderStatus = async (req, res) => {
     try {
         const { status } = req.body;
