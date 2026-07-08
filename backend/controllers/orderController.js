@@ -6,25 +6,47 @@ const sendEmail = require('../utils/sendEmail');
 //Create New Order
 const createOrder = async (req, res) => {
     try {
-        const { items, totalAmount, address, paymentId } = req.body;
-        if ( !userId || items.length === 0 || !totalAmount || !address ) {
+        const { items, totalAmount, totalPrice, address, paymentId } = req.body;
+        const finalTotal = totalPrice ?? totalAmount;
+
+        if (!req.user?._id || !Array.isArray(items) || items.length === 0 || !finalTotal || !address) {
             return res.status(400).json({ message: 'All fields are required' });
         }
-        else {
-            const order = new Order({
-                user: req.user._id,
-                items,
-                totalAmount,
-                address,
-                paymentId
-            });
-            await order.save();
-            const message = `Your order has been created successfully. Order ID: ${order._id}, Total Amount: ${totalAmount}, Shipping Address: ${address}. Thank you for shopping with us!`;
-            await sendEmail(req.user.email, 'Order Created', message);
-            res.status(201).json({ message: 'Order created successfully', order });
+
+        const hasValidAddress = address &&
+            typeof address === 'object' &&
+            address.fullName &&
+            address.street &&
+            address.city &&
+            address.postalCode &&
+            address.country;
+
+        if (!hasValidAddress) {
+            return res.status(400).json({ message: 'A complete shipping address is required' });
         }
+
+        const order = new Order({
+            user: req.user._id,
+            items,
+            totalPrice: finalTotal,
+            address,
+            paymentId,
+        });
+
+        await order.save();
+
+        const message = `Your order has been created successfully. Order ID: ${order._id}, Total Amount: ${finalTotal}, Shipping Address: ${address.fullName}, ${address.city}. Thank you for shopping with us!`;
+
+        try {
+            await sendEmail(req.user.email, 'Order Created', message);
+        } catch (emailError) {
+            console.error('Email sending failed:', emailError);
+        }
+
+        res.status(201).json({ message: 'Order created successfully', order });
     } catch (error) {
-        res.status(500).json({ message: 'Server error', error });
+        console.error('Order creation failed:', error);
+        res.status(500).json({ message: 'Server error', error: error.message || error });
     }
 };
 
@@ -34,18 +56,18 @@ const myOrders = async (req, res) => {
         const orders = await Order.find({ user: req.user._id }).populate('items.productId', 'name price');
         res.json(orders);
     } catch (error) {
-        res.status(500).json({ message: 'Error fetching orders', error });
+        res.status(502).json({ message: 'Error fetching orders', error });
     }
 };
 
 // Get Orders
 const getOrders = async (req, res) => {
     try {
-        const orders = await Order.find({}).populate('userId', 'id name');
+        const orders = await Order.find({}).populate('user', 'id name');
         res.json(orders);
     }
     catch(error) {
-        res.status(500).json({message: 'Error fetching orders', error});
+        res.status(503).json({message: 'Error fetching orders', error});
     }
 };
 
@@ -63,7 +85,7 @@ const updateOrderStatus = async (req, res) => {
             res.status(404).json({message: 'Order not found'});
         }
     } catch (error) {
-        res.status(500).json({message: 'Error updating order status', error});
+        res.status(504).json({message: 'Error updating order status', error});
     }
 };
 
